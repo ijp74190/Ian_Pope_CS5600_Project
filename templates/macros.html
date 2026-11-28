@@ -1,0 +1,74 @@
+{# One value from a record. IDs and person names link to that record. #}
+{% macro field_value(table, column, record) -%}
+  {%- set value = record[column.name] -%}
+  {%- if value is not none -%}
+    {%- if column.name == table.primary_key -%}
+      <a href="{{ url_for('emr.view_record', table_name=table.name, record_id=value) }}">{{ value }}</a>
+    {%- elif column.references -%}
+      <a href="{{ url_for('emr.view_record', table_name=column.references, record_id=value) }}">{{ record[column.name ~ '_name'] if column.role else value }}</a>
+    {%- elif column.input_type == 'decimal' -%}
+      {{ '{:.2f}'.format(value) }}
+    {%- else -%}
+      {{ value }}
+    {%- endif -%}
+  {%- endif -%}
+{%- endmacro %}
+
+{# All fields of a single record, one per row. #}
+{% macro record_fields(table, record) %}
+  <div class="scroll">
+    <table class="fields">
+      <tbody>
+        {% for column in table.all_columns %}
+          <tr>
+            <th scope="row">{{ column.display_label }}</th>
+            <td>{{ field_value(table, column, record) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}
+
+{# origin: query parameters naming the detail page to return to. #}
+{% macro delete_button(table, record_id, origin={}) %}
+  <form method="post"
+        action="{{ url_for('emr.delete_record', table_name=table.name, record_id=record_id, **origin) }}"
+        onsubmit="return confirm('Delete this record?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Delete</button>
+  </form>
+{% endmacro %}
+
+{# Several records from one table, one per row. #}
+{% macro records_table(table, records, origin={}) %}
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          {% for column in table.all_columns %}<th>{{ column.display_label }}</th>{% endfor %}
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for record in records %}
+          {% set record_id = record[table.primary_key] %}
+          <tr>
+            {% for column in table.all_columns %}
+              <td>{{ field_value(table, column, record) }}</td>
+            {% endfor %}
+            <td>
+              <div class="actions">
+                <a href="{{ url_for('emr.view_record', table_name=table.name, record_id=record_id) }}">View</a>
+                <a href="{{ url_for('emr.edit_record', table_name=table.name, record_id=record_id) }}">Edit</a>
+                {{ delete_button(table, record_id, origin) }}
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="{{ table.all_columns|length + 1 }}">No records found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}

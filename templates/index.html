@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+  <h1>Mock Electronic Medical Record</h1>
+  <p>Choose a table to view, search, create, update or delete records.</p>
+  <ul>
+    {% for item in tables.values() %}
+      <li><a href="{{ url_for('emr.list_records', table_name=item.name) }}">{{ item.label }} records</a></li>
+    {% endfor %}
+  </ul>
+{% endblock %}

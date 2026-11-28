@@ -5,26 +5,34 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project
 
 A mock EMR (electronic medical record) system for a CS 5600 Advanced Database Systems course project (Fall 2026). Stack: Python, Flask, and PostgreSQL.
-
-## Status
-
-The project is at the scaffold stage. `app.py` holds only a Flask "Hello World" route. `db.py`, `models.py`, `routes.py` and `__init__.py` exist but are empty, and `static/` and `templates/` are empty. The intended split is:
-
-- `db.py`: the PostgreSQL connection and session setup
-- `models.py`: the EMR data models and schema
-- `routes.py`: the Flask view functions, which should move out of `app.py`
-- `templates/` and `static/`: Jinja2 templates and front-end assets
-
-There is no `requirements.txt`, no Postgres driver, no test suite and no linter config yet. The local `.venv` has only Flask 3.1 and its dependencies. When you add a dependency, also create or update `requirements.txt`.
+The application must interact with the a local postgres database using parameterized queries
+Database structure and sample data can be found in 'database/'
+The project must be able to find, display, create, update, and delete data
 
 ## Commands (Windows, local `.venv`)
 
 ```powershell
 .venv\Scripts\Activate.ps1          # activate the virtualenv
-pip install flask                   # install dependencies (only Flask is used so far)
+pip install -r requirements.txt     # install dependencies
 python app.py                       # run the dev server at http://127.0.0.1:5000
-flask --app app run --debug         # run with auto-reload
 ```
+
+The `flask --app app ...` CLI fails with `No module named 'db'` while an empty `__init__.py` exists in the project root, because Flask then imports the folder as a package. There is no test suite or linter config.
+
+## Architecture
+
+Server-rendered Flask app using psycopg 3 directly (no ORM).
+
+- `app.py` loads `.env`, builds the app and shows `error.html` for unhandled database errors.
+- `db.py` opens one autocommit connection per request from the standard `PG*` environment variables.
+- `models.py` describes each table in `TABLES` and holds the only SQL. All pages are generic over these definitions.
+- `static/datepicker.js` (plain JavaScript, no dependencies) adds the calendar to inputs that have a `data-picker` attribute. It writes `MM/DD/YYYY` or `MM/DD/YYYY HH:MM AM/PM`, which `validation.py` must keep accepting.
+- `validation.py` checks and converts form input (drop-down values, typed dates, two-decimal amounts). `database/emr_constraints.sql` enforces the same rules in Postgres (check constraints, plus a trigger for encounter roles), so change both together.
+- `routes.py` has one set of list/search, view, create, edit and delete routes at `/<table_name>/...`, and checks a CSRF token on every POST (new forms need the `csrf_token` hidden field).
+
+A schema change in `database/emr_tables.sql` must be mirrored in `TABLES`.
+
+Values always go to Postgres as `%s` parameters. Table and column names come only from `TABLES`, composed with `psycopg.sql.Identifier`. Never build SQL by formatting user input into a string.
 
 ## Notes
 

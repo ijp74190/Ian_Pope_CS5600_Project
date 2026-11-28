@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import records_table with context %}
+{% block title %}{{ table.label }} records - Mock EMR{% endblock %}
+{% block content %}
+  <h1>{{ table.label }} records</h1>
+  <p><a href="{{ url_for('emr.create_record', table_name=table.name) }}">+ New {{ table.label|lower }}</a></p>
+
+  <form method="get" class="search">
+    <input type="search" name="q" value="{{ term }}" placeholder="Search..." aria-label="Search term">
+    <select name="column" aria-label="Column to search">
+      <option value="">All columns</option>
+      {% for item in table.all_columns %}
+        <option value="{{ item.name }}" {% if item.name == column %}selected{% endif %}>{{ item.display_label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Search</button>
+    {% if term %}<a href="{{ url_for('emr.list_records', table_name=table.name) }}">Clear</a>{% endif %}
+  </form>
+
+  <p>{{ records|length }} record(s)</p>
+  {{ records_table(table, records) }}
+{% endblock %}

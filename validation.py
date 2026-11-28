@@ -1,0 +1,61 @@
+"""Checks what the user entered and converts it for saving."""
+import re
+from datetime import datetime
+from decimal import Decimal
+
+# Month first, as shown on the forms. Year first is also accepted.
+DATE_FORMATS = ('%m/%d/%Y', '%Y-%m-%d')
+# 24-hour, or 12-hour with AM/PM.
+TIME_FORMATS = ('%H:%M', '%H:%M:%S', '%I:%M %p', '%I:%M:%S %p', '%I:%M%p')
+DATETIME_FORMATS = tuple(f'{d} {t}' for d in DATE_FORMATS for t in TIME_FORMATS)
+# Digits with at most two after the decimal point.
+AMOUNT = re.compile(r'[+-]?(\d+(\.\d{0,2})?|\.\d{1,2})')
+
+
+def _parse_time(text, formats):
+    """Return text read with the first matching format, or None."""
+    text = ' '.join(text.split())
+    for time_format in formats:
+        try:
+            return datetime.strptime(text, time_format)
+        except ValueError:
+            pass
+    return None
+
+
+def check_values(table, values, people):
+    """Check the submitted values for a table.
+
+    people holds the options of each name drop-down. Returns (values to save, None),
+    or (None, message) describing the first problem found.
+    """
+    checked = dict(values)
+    for column in table.columns:
+        value = values[column.name]
+        if column.choices and value not in column.choices:
+            return None, f'{column.label} must be one of: {", ".join(column.choices)}.'
+        if column.role and (value is not None or column.required):
+            if value not in {str(person_id) for person_id, _ in people[column.name]}:
+                return None, f'{column.relation} must be a person whose role is {column.role}.'
+        if value is None:
+            continue
+
+        if column.input_type == 'date':
+            parsed = _parse_time(value, DATE_FORMATS)
+            if parsed is None:
+                return None, (f'{column.label} must be a real date typed as MM/DD/YYYY, '
+                              'such as 10/31/1987.')
+            checked[column.name] = parsed.date()
+        elif column.input_type == 'datetime':
+            parsed = _parse_time(value, DATETIME_FORMATS)
+            if parsed is None:
+                return None, (f'{column.label} must be a real date and time typed as '
+                              'MM/DD/YYYY HH:MM, such as 10/31/2026 14:30 or 10/31/2026 2:30 PM.')
+            checked[column.name] = parsed
+        elif column.input_type == 'decimal':
+            if not AMOUNT.fullmatch(value):
+                return None, (f'{column.label} must be a number with no more than '
+                              'two decimal places.')
+            # Always save two places, so 5 is stored as 5.00.
+            checked[column.name] = Decimal(f'{Decimal(value):.2f}')
+    return checked, None

@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import record_fields, records_table, delete_button with context %}
+{% set record_id = record[table.primary_key] %}
+{% block title %}{{ table.label }} {{ record_id }} - Mock EMR{% endblock %}
+{% block content %}
+  <h1>{{ table.label }} {{ record_id }}</h1>
+  <div class="actions">
+    <a href="{{ url_for('emr.list_records', table_name=table.name) }}">All {{ table.label|lower }} records</a>
+    <a href="{{ url_for('emr.edit_record', table_name=table.name, record_id=record_id) }}">Edit</a>
+    {{ delete_button(table, record_id) }}
+  </div>
+
+  {# This record and everything above it, side by side. #}
+  <div class="cards">
+    <section class="card">
+      <h2>{{ table.label }} Information</h2>
+      {{ record_fields(table, record) }}
+    </section>
+    {% for relation, parent_table, parent in parents %}
+      <section class="card">
+        <h2>
+          <a href="{{ url_for('emr.view_record', table_name=parent_table.name, record_id=parent[parent_table.primary_key]) }}">{{ relation }} Information</a>
+        </h2>
+        {{ record_fields(parent_table, parent) }}
+      </section>
+    {% endfor %}
+  </div>
+
+  {% set origin = {'from_table': table.name, 'from_id': record_id} %}
+  {% for title, child_table, link_column, records in children %}
+    <h2>{{ title }} ({{ records|length }})</h2>
+    {# A person can only be added to an encounter in the role they hold. #}
+    {% if not link_column.role or record.role_type == link_column.role %}
+      {% set link = {link_column.name: record_id} %}
+      <p>
+        <a href="{{ url_for('emr.create_record', table_name=child_table.name, from_table=table.name, from_id=record_id, **link) }}">+ Add {{ child_table.label|lower }}</a>
+      </p>
+    {% endif %}
+    {{ records_table(child_table, records, origin) }}
+  {% endfor %}
+{% endblock %}
