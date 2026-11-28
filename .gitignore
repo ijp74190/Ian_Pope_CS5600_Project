@@ -1,0 +1,24 @@
+# Virtual environment
+.venv/
+venv/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# IDE
+.idea/
+.vscode/
+
+# Environment / secrets (e.g. database credentials)
+.env
+.env.*
+!.env.example
+
+# Flask
+instance/
+
+# OS files
+.DS_Store
+Thumbs.db
