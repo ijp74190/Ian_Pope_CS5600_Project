@@ -19,7 +19,7 @@ A repository for my CS 5600 Advanced Database systems project for the Fall of 20
    & "$pg\psql.exe" -U postgres -d emr -v ON_ERROR_STOP=1 -f database\emr_tables.sql -f database\emr_constraints.sql -f database\emr_indexes.sql -f database\sample_data.sql
    ```
 
-   To add the rules to existing tables, run this with your database's name after `-d`, and use the same name in step 3. It also changes any `Did not final bill` bill status to `Unbilled`.
+   To add the rules to existing tables, run this with your database's name after `-d`, and use the same name in step 3. Run it only once: it fails if the rules already exist, or if existing rows break them.
 
    ```powershell
    & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d postgres -v ON_ERROR_STOP=1 -f database\emr_constraints.sql -f database\emr_indexes.sql

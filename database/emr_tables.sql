@@ -1,3 +1,6 @@
+--This file contains the initial create statements and table references
+--Additional constraints and indexes are defined in other files
+
 create table person (
     person_id bigserial primary key,
     first_name text,

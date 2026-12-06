@@ -23,6 +23,7 @@ class Column:
     references: str | None = None  # table a foreign key points to
     choices: tuple[str, ...] = ()  # if set, the only values allowed (a drop-down)
     role: str | None = None  # if set, a drop-down of people with this role_type
+    hint: str | None = None  # short help shown under the field on forms
 
     @property
     def relation(self):
@@ -56,7 +57,7 @@ TABLES = {table.name: table for table in (
     Table('person', 'Person', 'person_id', (
         Column('first_name', 'First Name'),
         Column('last_name', 'Last Name'),
-        Column('dob', 'Date of Birth', 'date'),
+        Column('dob', 'Date of Birth', 'date', hint='Cannot be in the future.'),
         Column('role_type', 'Role Type', required=True,
                choices=('Physician', 'Patient', 'Other')),
     )),
@@ -64,7 +65,8 @@ TABLES = {table.name: table for table in (
         Column('patient_id', 'Patient ID', 'number', required=True, references='person',
                role='Patient'),
         Column('enc_st_dt_tm', 'Encounter Start Date/Time', 'datetime'),
-        Column('enc_end_dt_tm', 'Encounter End Date/Time', 'datetime'),
+        Column('enc_end_dt_tm', 'Encounter End Date/Time', 'datetime',
+               hint='Cannot be before the start. Leave blank if the encounter is ongoing.'),
         Column('encounter_type', 'Encounter Type'),
         Column('type_of_service', 'Type of Service'),
         Column('physician_id', 'Physician ID', 'number', references='person',
@@ -76,7 +78,8 @@ TABLES = {table.name: table for table in (
         Column('health_plan', 'Health Plan'),
         Column('bill_status', 'Bill Status', required=True,
                choices=('Unbilled', 'Submitted', 'Denied', 'Partial Denial', 'Paid')),
-        Column('bill_posted_date', 'Bill Posted Date', 'date'),
+        Column('bill_posted_date', 'Bill Posted Date', 'date',
+               hint='Required once billed. Leave blank while the status is Unbilled.'),
     )),
     Table('transactions', 'Transaction', 'transaction_id', (
         Column('account_id', 'Account ID', 'number', required=True, references='account'),
@@ -84,8 +87,10 @@ TABLES = {table.name: table for table in (
         Column('procedure', 'Procedure'),
         Column('transaction_type', 'Transaction Type', required=True,
                choices=('Charge', 'Payment', 'Denial', 'Reversal')),
-        Column('transaction_amount', 'Transaction Amount', 'decimal'),
-        Column('denial_code', 'Denial Code'),
+        Column('transaction_amount', 'Transaction Amount', 'decimal', required=True,
+               hint='Payments are negative. Denials are 0.00.'),
+        Column('denial_code', 'Denial Code',
+               hint='Required for a Denial. Leave blank for other types.'),
     )),
 )}
 

@@ -27,7 +27,7 @@ Server-rendered Flask app using psycopg 3 directly (no ORM).
 - `db.py` opens one autocommit connection per request from the standard `PG*` environment variables.
 - `models.py` describes each table in `TABLES` and holds the only SQL. All pages are generic over these definitions.
 - `static/datepicker.js` (plain JavaScript, no dependencies) adds the calendar to inputs that have a `data-picker` attribute. It writes `MM/DD/YYYY` or `MM/DD/YYYY HH:MM AM/PM`, which `validation.py` must keep accepting.
-- `validation.py` checks and converts form input (drop-down values, typed dates, two-decimal amounts). `database/emr_constraints.sql` enforces the same rules in Postgres (check constraints, plus a trigger for encounter roles), so change both together.
+- `validation.py` checks and converts form input (drop-down values, typed dates, two-decimal amounts). Rules that compare fields within a record are in its `RECORD_RULES`. `database/emr_constraints.sql` enforces the same rules in Postgres (check constraints, plus a trigger for encounter roles), so change both together.
 - Lists are paged: `models.search` and `models.children` return a `Page` of `PAGE_SIZE` rows, fetched with `limit`/`offset` after a count. The list page uses `?page=N`; each related list on a detail page uses `?<foreign key column>_page=N`. The `pager` macro builds the links with `page_url`, which keeps the other query parameters.
 - `routes.py` has one set of list/search, view, create, edit and delete routes at `/<table_name>/...`, and checks a CSRF token on every POST (new forms need the `csrf_token` hidden field).
 

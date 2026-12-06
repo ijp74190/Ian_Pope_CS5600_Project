@@ -1,4 +1,5 @@
-
+--This file contains preliminary data inserts used to create the frontend application
+--A python script was later used to generate additional rows
 
 insert into person (first_name, last_name, dob, role_type) values
     ('Beaty', 'Cannon', '2001-08-09'::date, 'Patient'),

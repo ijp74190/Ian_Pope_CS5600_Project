@@ -38,9 +38,11 @@
                  data-picker="{{ field.input_type }}"
                {% else %}type="{{ field.input_type }}"{% endif %}
                value="{{ '' if value is none else value }}"
+               {% if field.hint %}aria-describedby="{{ field.name }}_hint"{% endif %}
                {% if field.required %}required{% endif %}
                {% if field.name in preset %}readonly{% endif %}>
       {% endif %}
+      {% if field.hint %}<small class="hint" id="{{ field.name }}_hint">{{ field.hint }}</small>{% endif %}
     {% endfor %}
     <p>
       <button type="submit">Save</button>

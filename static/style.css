@@ -34,3 +34,4 @@ input, select, button { font: inherit; padding: 0.3rem 0.5rem; }
 .flash.success { background: #e3f9e5; }
 .flash.error { background: #ffe3e3; }
 .fields tr.extra th, .fields tr.extra td { font-weight: bold; border-top: 2px solid #829ab1; }
+.hint { color: #627d98; margin-bottom: 0.35rem; }
