@@ -16,13 +16,13 @@ A repository for my CS 5600 Advanced Database systems project for the Fall of 20
    ```powershell
    $pg = "C:\Program Files\PostgreSQL\18\bin"
    & "$pg\createdb.exe" -U postgres emr
-   & "$pg\psql.exe" -U postgres -d emr -v ON_ERROR_STOP=1 -f database\emr_tables.sql -f database\emr_constraints.sql -f database\sample_data.sql
+   & "$pg\psql.exe" -U postgres -d emr -v ON_ERROR_STOP=1 -f database\emr_tables.sql -f database\emr_constraints.sql -f database\emr_indexes.sql -f database\sample_data.sql
    ```
 
    To add the rules to existing tables, run this with your database's name after `-d`, and use the same name in step 3. It also changes any `Did not final bill` bill status to `Unbilled`.
 
    ```powershell
-   & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d postgres -v ON_ERROR_STOP=1 -f database\emr_constraints.sql
+   & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d postgres -v ON_ERROR_STOP=1 -f database\emr_constraints.sql -f database\emr_indexes.sql
    ```
 
 3. Copy `.env.example` to `.env` and set your Postgres password:
@@ -31,7 +31,14 @@ A repository for my CS 5600 Advanced Database systems project for the Fall of 20
    Copy-Item .env.example .env
    ```
 
-4. Run the app and open http://127.0.0.1:5000
+4. Optional: add a larger set of demo data (about 85 people, 200 encounters, 280 accounts and
+   1,000 transactions). Each run adds another full set, so run it once.
+
+   ```powershell
+   python database\demo_data.py
+   ```
+
+5. Run the app and open http://127.0.0.1:5000
 
    ```powershell
    python app.py

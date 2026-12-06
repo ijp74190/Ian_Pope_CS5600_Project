@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'macros.html' import record_fields, records_table, delete_button with context %}
+{% from 'macros.html' import record_fields, records_table, delete_button, pager with context %}
 {% set record_id = record[table.primary_key] %}
 {% block title %}{{ table.label }} {{ record_id }} - Mock EMR{% endblock %}
 {% block content %}
@@ -14,7 +14,7 @@
   <div class="cards">
     <section class="card">
       <h2>{{ table.label }} Information</h2>
-      {{ record_fields(table, record) }}
+      {{ record_fields(table, record, extra) }}
     </section>
     {% for relation, parent_table, parent in parents %}
       <section class="card">
@@ -27,8 +27,9 @@
   </div>
 
   {% set origin = {'from_table': table.name, 'from_id': record_id} %}
-  {% for title, child_table, link_column, records in children %}
-    <h2>{{ title }} ({{ records|length }})</h2>
+  {% for title, child_table, link_column, page in children %}
+    {% set anchor = link_column.name %}
+    <h2 id="{{ anchor }}">{{ title }} ({{ page.total }})</h2>
     {# A person can only be added to an encounter in the role they hold. #}
     {% if not link_column.role or record.role_type == link_column.role %}
       {% set link = {link_column.name: record_id} %}
@@ -36,6 +37,7 @@
         <a href="{{ url_for('emr.create_record', table_name=child_table.name, from_table=table.name, from_id=record_id, **link) }}">+ Add {{ child_table.label|lower }}</a>
       </p>
     {% endif %}
-    {{ records_table(child_table, records, origin) }}
+    {{ records_table(child_table, page.records, origin) }}
+    {% if page.pages > 1 %}{{ pager(page, link_column.name ~ '_page', anchor) }}{% endif %}
   {% endfor %}
 {% endblock %}

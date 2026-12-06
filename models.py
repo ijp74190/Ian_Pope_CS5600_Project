@@ -7,6 +7,7 @@ The definitions mirror database/emr_tables.sql, and their drop-down values and
 roles mirror database/emr_constraints.sql.
 """
 from dataclasses import dataclass
+from math import ceil
 
 from psycopg import sql
 
@@ -89,6 +90,32 @@ TABLES = {table.name: table for table in (
 )}
 
 
+# Rows shown per page. Lists fetch only one page at a time from the database.
+PAGE_SIZE = 25
+
+
+@dataclass(frozen=True)
+class Page:
+    """One page of rows from a longer result."""
+    records: list
+    number: int  # 1 for the first page
+    total: int  # rows on all pages together
+    size: int = PAGE_SIZE
+
+    @property
+    def pages(self):
+        return max(1, ceil(self.total / self.size))
+
+    @property
+    def first(self):
+        """Position of the first row on this page, counting from 1."""
+        return (self.number - 1) * self.size + 1 if self.records else 0
+
+    @property
+    def last(self):
+        return self.first + len(self.records) - 1 if self.records else 0
+
+
 # A person's name as 'Last, First'. Only for use in a query on the person table.
 _PERSON_NAME = sql.SQL(
     "coalesce(nullif(concat_ws(', ', nullif(last_name, ''), nullif(first_name, '')), ''),"
@@ -117,13 +144,27 @@ def _escape_like(term):
     return term.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
 
 
-def search(table, term='', column=None):
-    """Return all rows, or those containing term (case-insensitive).
+def _fetch_page(table, where, params, number):
+    """Return one Page of the table's rows that match a where clause.
+
+    Counts the matches first, so that a page number past the end shows the last page.
+    """
+    count = sql.SQL('select count(*) as total from {}').format(sql.Identifier(table.name))
+    total = get_db().execute(count + where, params).fetchone()['total']
+    number = min(max(number, 1), max(1, ceil(total / PAGE_SIZE)))
+    query = _select(table) + where + sql.SQL(' order by {} limit %s offset %s').format(
+        sql.Identifier(table.primary_key))
+    records = get_db().execute(query, params + [PAGE_SIZE, (number - 1) * PAGE_SIZE]).fetchall()
+    return Page(records, number, total)
+
+
+def search(table, term='', column=None, page=1):
+    """Return a Page of all rows, or of those containing term (case-insensitive).
 
     Searches one column if a valid column name is given, otherwise all columns.
     Person columns are searched by name, as 'Last, First' or 'First Last'.
     """
-    query = _select(table)
+    where = sql.SQL('')
     params = []
     if term:
         targets = [c for c in table.all_columns if c.name == column] or table.all_columns
@@ -140,9 +181,8 @@ def search(table, term='', column=None):
                 conditions.append(
                     sql.SQL('{}::text ilike %s').format(sql.Identifier(target.name)))
                 params.append(pattern)
-        query += sql.SQL(' where ') + sql.SQL(' or ').join(conditions)
-    query += sql.SQL(' order by {}').format(sql.Identifier(table.primary_key))
-    return get_db().execute(query, params).fetchall()
+        where = sql.SQL(' where ') + sql.SQL(' or ').join(conditions)
+    return _fetch_page(table, where, params, page)
 
 
 def get(table, record_id):
@@ -171,12 +211,14 @@ def parents(table, record):
     return found
 
 
-def children(table, record_id):
-    """Return the records one level below this one.
+def children(table, record_id, pages=None):
+    """Return the records one level below this one, a page at a time.
 
-    Each item is (title, table, foreign key column, records), one per foreign key
-    pointing here.
+    Each item is (title, table, foreign key column, Page), one per foreign key
+    pointing here. pages maps a foreign key column's name to the page number to
+    show for it; the first page is shown otherwise.
     """
+    pages = pages or {}
     groups = []
     for child_table in TABLES.values():
         for column in child_table.columns:
@@ -185,11 +227,17 @@ def children(table, record_id):
             title = f'{child_table.label}s'
             if column.relation != table.label:
                 title += f' as {column.relation}'  # e.g. 'Encounters as Physician'
-            query = _select(child_table) + sql.SQL(' where {} = %s order by {}').format(
-                sql.Identifier(column.name), sql.Identifier(child_table.primary_key))
-            records = get_db().execute(query, [record_id]).fetchall()
-            groups.append((title, child_table, column, records))
+            where = sql.SQL(' where {} = %s').format(sql.Identifier(column.name))
+            page = _fetch_page(child_table, where, [record_id], pages.get(column.name, 1))
+            groups.append((title, child_table, column, page))
     return groups
+
+
+def account_balance(account_id):
+    """Return the sum of all of an account's transaction amounts (0 if it has none)."""
+    query = ('select coalesce(sum(transaction_amount), 0) as balance'
+             ' from transactions where account_id = %s')
+    return get_db().execute(query, [account_id]).fetchone()['balance']
 
 
 def people_options(role, keep_id=None):

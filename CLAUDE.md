@@ -28,9 +28,10 @@ Server-rendered Flask app using psycopg 3 directly (no ORM).
 - `models.py` describes each table in `TABLES` and holds the only SQL. All pages are generic over these definitions.
 - `static/datepicker.js` (plain JavaScript, no dependencies) adds the calendar to inputs that have a `data-picker` attribute. It writes `MM/DD/YYYY` or `MM/DD/YYYY HH:MM AM/PM`, which `validation.py` must keep accepting.
 - `validation.py` checks and converts form input (drop-down values, typed dates, two-decimal amounts). `database/emr_constraints.sql` enforces the same rules in Postgres (check constraints, plus a trigger for encounter roles), so change both together.
+- Lists are paged: `models.search` and `models.children` return a `Page` of `PAGE_SIZE` rows, fetched with `limit`/`offset` after a count. The list page uses `?page=N`; each related list on a detail page uses `?<foreign key column>_page=N`. The `pager` macro builds the links with `page_url`, which keeps the other query parameters.
 - `routes.py` has one set of list/search, view, create, edit and delete routes at `/<table_name>/...`, and checks a CSRF token on every POST (new forms need the `csrf_token` hidden field).
 
-A schema change in `database/emr_tables.sql` must be mirrored in `TABLES`.
+A schema change in `database/emr_tables.sql` must be mirrored in `TABLES`. `database/emr_indexes.sql` indexes the foreign key columns. `database/demo_data.py` adds a large set of demo data and must follow the rules in `emr_constraints.sql`.
 
 Values always go to Postgres as `%s` parameters. Table and column names come only from `TABLES`, composed with `psycopg.sql.Identifier`. Never build SQL by formatting user input into a string.
 

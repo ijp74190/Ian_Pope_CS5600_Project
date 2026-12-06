@@ -14,8 +14,8 @@
   {%- endif -%}
 {%- endmacro %}
 
-{# All fields of a single record, one per row. #}
-{% macro record_fields(table, record) %}
+{# All fields of a single record, one per row, then any extra (label, value) rows. #}
+{% macro record_fields(table, record, extra=[]) %}
   <div class="scroll">
     <table class="fields">
       <tbody>
@@ -23,6 +23,12 @@
           <tr>
             <th scope="row">{{ column.display_label }}</th>
             <td>{{ field_value(table, column, record) }}</td>
+          </tr>
+        {% endfor %}
+        {% for label, value in extra %}
+          <tr class="extra">
+            <th scope="row">{{ label }}</th>
+            <td>{{ value }}</td>
           </tr>
         {% endfor %}
       </tbody>
@@ -38,6 +44,31 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit">Delete</button>
   </form>
+{% endmacro %}
+
+{# Links to move between the pages of a long list. param is the query parameter
+   holding the page number; anchor is the id of the element to scroll back to. #}
+{% macro pager(page, param='page', anchor=None) %}
+  <div class="pager">
+    <span>
+      {%- if page.total -%}
+        Showing {{ page.first }}&ndash;{{ page.last }} of {{ page.total }}
+      {%- else -%}
+        0 records
+      {%- endif -%}
+    </span>
+    {% if page.pages > 1 %}
+      {% if page.number > 1 %}
+        <a href="{{ page_url(param, 1, anchor) }}">&laquo; First</a>
+        <a href="{{ page_url(param, page.number - 1, anchor) }}" rel="prev">&lsaquo; Previous</a>
+      {% endif %}
+      <span>Page {{ page.number }} of {{ page.pages }}</span>
+      {% if page.number < page.pages %}
+        <a href="{{ page_url(param, page.number + 1, anchor) }}" rel="next">Next &rsaquo;</a>
+        <a href="{{ page_url(param, page.pages, anchor) }}">Last &raquo;</a>
+      {% endif %}
+    {% endif %}
+  </div>
 {% endmacro %}
 
 {# Several records from one table, one per row. #}

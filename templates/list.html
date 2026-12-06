@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'macros.html' import records_table with context %}
+{% from 'macros.html' import records_table, pager with context %}
 {% block title %}{{ table.label }} records - Mock EMR{% endblock %}
 {% block content %}
   <h1>{{ table.label }} records</h1>
@@ -17,6 +17,7 @@
     {% if term %}<a href="{{ url_for('emr.list_records', table_name=table.name) }}">Clear</a>{% endif %}
   </form>
 
-  <p>{{ records|length }} record(s)</p>
-  {{ records_table(table, records) }}
+  {{ pager(page) }}
+  {{ records_table(table, page.records) }}
+  {% if page.pages > 1 %}{{ pager(page) }}{% endif %}
 {% endblock %}

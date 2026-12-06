@@ -30,9 +30,24 @@ def check_csrf():
             abort(400, 'The form has expired. Reload the page and try again.')
 
 
+def page_url(param, number, anchor=None):
+    """Return this page's address showing page `number` of a paged list.
+
+    param is the query parameter holding the page number. The other query
+    parameters, such as the search term, are kept.
+    """
+    # Names starting with _ are url_for options (such as _external), not parameters.
+    args = {key: value for key, value in request.args.items() if not key.startswith('_')}
+    args[param] = number
+    if number == 1:
+        del args[param]  # the first page is the default
+    args.update(request.view_args)
+    return url_for(request.endpoint, _anchor=anchor, **args)
+
+
 @bp.app_context_processor
 def template_globals():
-    return {'tables': models.TABLES, 'csrf_token': csrf_token}
+    return {'tables': models.TABLES, 'csrf_token': csrf_token, 'page_url': page_url}
 
 
 def find_table(table_name):
@@ -90,12 +105,13 @@ def list_records(table_name):
     table = find_table(table_name)
     term = request.args.get('q', '').strip()
     column = request.args.get('column', '')
+    number = request.args.get('page', 1, type=int)
     try:
-        records = models.search(table, term, column)
+        page = models.search(table, term, column, number)
     except psycopg.DataError as error:
         flash(f'Search failed: {error.diag.message_primary or error}', 'error')
-        records = []
-    return render_template('list.html', table=table, records=records, term=term, column=column)
+        page = models.Page([], 1, 0)
+    return render_template('list.html', table=table, page=page, term=term, column=column)
 
 
 @bp.get('/<table_name>/<int:record_id>')
@@ -104,9 +120,16 @@ def view_record(table_name, record_id):
     record = models.get(table, record_id)
     if record is None:
         abort(404)
-    return render_template('detail.html', table=table, record=record,
+    # Each list of related records has its own page number, e.g. ?account_id_page=2.
+    pages = {key.removesuffix('_page'): request.args.get(key, 1, type=int)
+             for key in request.args if key.endswith('_page')}
+    # Extra (label, value) rows shown with the record's own fields.
+    extra = []
+    if table.name == 'account':
+        extra.append(('Balance', '{:.2f}'.format(models.account_balance(record_id))))
+    return render_template('detail.html', table=table, record=record, extra=extra,
                            parents=models.parents(table, record),
-                           children=models.children(table, record_id))
+                           children=models.children(table, record_id, pages))
 
 
 @bp.route('/<table_name>/new', methods=['GET', 'POST'])
