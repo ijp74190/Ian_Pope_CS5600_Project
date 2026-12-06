@@ -2,6 +2,8 @@
 Ian Pope 700717419
 A repository for my CS 5600 Advanced Database systems project for the Fall of 2026. The project is the creation of a mock EMR (electronic medical record system) that relies on Python, Flask, and Postgres.
 
+[QUERIES.md](QUERIES.md) explains every query the application can run, where it is in the code and how it works.
+
 ## Setup (Windows PowerShell)
 
 1. Install the dependencies:
