@@ -121,14 +121,15 @@ class Page:
         return self.first + len(self.records) - 1 if self.records else 0
 
 
-# A person's name as 'Last, First'. Only for use in a query on the person table.
+#A person's name as 'Last, First'. Only for use in a query on the person table.
 _PERSON_NAME = sql.SQL(
     "coalesce(nullif(concat_ws(', ', nullif(last_name, ''), nullif(first_name, '')), ''),"
     " 'Unnamed')")
 
 
 def _select(table):
-    """Select every column, plus '<column>_name' for each column holding a person."""
+    #Not to be ran on its own
+    #Selects all columns on a table as well as the name of the people related to the entity
     columns = [sql.Identifier(name) for name in table.column_names]
     columns += [
         sql.SQL('(select {name} from person where person.person_id = {link}) as {alias}').format(
@@ -145,15 +146,13 @@ def _select(table):
 
 
 def _escape_like(term):
-    """Make %, _ and backslash in a search term match literally."""
+    #Data integrity by replacing any escape sequences
     return term.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
 
 
 def _fetch_page(table, where, params, number):
-    """Return one Page of the table's rows that match a where clause.
-
-    Counts the matches first, so that a page number past the end shows the last page.
-    """
+    #Gets the total number of objects
+    #Gets one page of data by limiting and offsetting
     count = sql.SQL('select count(*) as total from {}').format(sql.Identifier(table.name))
     total = get_db().execute(count + where, params).fetchone()['total']
     number = min(max(number, 1), max(1, ceil(total / PAGE_SIZE)))
@@ -164,11 +163,8 @@ def _fetch_page(table, where, params, number):
 
 
 def search(table, term='', column=None, page=1):
-    """Return a Page of all rows, or of those containing term (case-insensitive).
-
-    Searches one column if a valid column name is given, otherwise all columns.
-    Person columns are searched by name, as 'Last, First' or 'First Last'.
-    """
+    #Searches a column (or all columns if not specified) for the string
+    #Makes a special exception to search related objects for names
     where = sql.SQL('')
     params = []
     if term:
@@ -191,18 +187,15 @@ def search(table, term='', column=None, page=1):
 
 
 def get(table, record_id):
-    """Return one row by primary key, or None."""
+    #Retrieves one row using the table and PK
     query = _select(table) + sql.SQL(' where {} = %s').format(
         sql.Identifier(table.primary_key))
     return get_db().execute(query, [record_id]).fetchone()
 
 
 def parents(table, record):
-    """Return every record above this one, nearest level first.
-
-    Each item is (relation, table, record). Foreign keys are followed all the way
-    up, so an account yields its encounter, then that encounter's people.
-    """
+    #Get all higher level entities related to the provided one
+    #Because of the data model, this will never find more than four higher level objects
     found = []
     pending = [(table, record)]
     for child_table, child in pending:  # pending grows as parents are found
@@ -217,12 +210,7 @@ def parents(table, record):
 
 
 def children(table, record_id, pages=None):
-    """Return the records one level below this one, a page at a time.
-
-    Each item is (title, table, foreign key column, Page), one per foreign key
-    pointing here. pages maps a foreign key column's name to the page number to
-    show for it; the first page is shown otherwise.
-    """
+    #Uses fetch_page to retrieve entities from a lower level
     pages = pages or {}
     groups = []
     for child_table in TABLES.values():
@@ -239,18 +227,14 @@ def children(table, record_id, pages=None):
 
 
 def account_balance(account_id):
-    """Return the sum of all of an account's transaction amounts (0 if it has none)."""
+    #Get the sum of all transactions related to an account
     query = ('select coalesce(sum(transaction_amount), 0) as balance'
              ' from transactions where account_id = %s')
     return get_db().execute(query, [account_id]).fetchone()['balance']
 
 
 def people_options(role, keep_id=None):
-    """Return (person_id, description) for everyone with a role, in name order.
-
-    keep_id also includes the person already saved on a record, even if their role
-    has since changed, so that editing the record cannot silently drop them.
-    """
+    #Get a list of names for people of the defined role
     query = _select(TABLES['person']) + sql.SQL(
         ' where role_type = %s or person_id = %s'
         ' order by last_name, first_name, person_id')
@@ -269,7 +253,7 @@ def people_options(role, keep_id=None):
 
 
 def create(table, values):
-    """Insert a row and return its new primary key."""
+    #Insert a row and return its new primary key
     names = [column.name for column in table.columns]
     query = sql.SQL(
         'insert into {table} ({columns}) values ({placeholders}) returning {key}'
@@ -284,7 +268,7 @@ def create(table, values):
 
 
 def update(table, record_id, values):
-    """Update a row. Returns False if it no longer exists."""
+    #Update a row. Returns False if it no longer exists
     names = [column.name for column in table.columns]
     query = sql.SQL('update {table} set {assignments} where {key} = %s').format(
         table=sql.Identifier(table.name),
@@ -298,7 +282,7 @@ def update(table, record_id, values):
 
 
 def delete(table, record_id):
-    """Delete a row. Returns False if it no longer exists."""
+    #Delete a row. Returns False if it no longer exists
     query = sql.SQL('delete from {table} where {key} = %s').format(
         table=sql.Identifier(table.name),
         key=sql.Identifier(table.primary_key),
